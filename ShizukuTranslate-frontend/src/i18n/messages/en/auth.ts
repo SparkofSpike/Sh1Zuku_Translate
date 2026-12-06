@@ -1,6 +1,7 @@
 export default {
   username: 'Username',
   password: 'Password',
+  sessionExpired: 'Your session has expired. Please sign in again.',
   login: {
     usernameOrEmail: 'Username or email'
   },

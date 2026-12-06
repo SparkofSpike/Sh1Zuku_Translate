@@ -39,6 +39,7 @@ import { SUPPORTED_LOCALES, setLocale } from './i18n'
 import { useAuthStore } from './stores/auth'
 import { useRouter } from 'vue-router'
 import api from './api'
+import { isSessionExpiredResponse } from './utils/session'
 import AnnouncementConfirmDialog from './components/AnnouncementConfirmDialog.vue'
 
 const { t, locale } = useI18n()
@@ -80,10 +81,10 @@ onMounted(async () => {
       authStore.setAdmin(res.data.isAdmin)
       authStore.setEmailVerified(!!res.data.emailVerified)
     } catch (e) {
-      // Token expired or revoked: clear it and leave protected pages.
-      authStore.logout()
-      if (router.currentRoute.value.meta.requiresAuth) {
-        router.replace('/login')
+      // Only an auth rejection means the stored token is dead. A network blip must not log the
+      // user out, and the navigation is already handled by main.ts's session-expiry handler.
+      if (isSessionExpiredResponse(e?.response?.status, e?.response?.data)) {
+        authStore.logout()
       }
     }
   }

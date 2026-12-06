@@ -1,6 +1,7 @@
 export default {
   username: '用户名',
   password: '密码',
+  sessionExpired: '登录状态已失效，请重新登录。',
   login: {
     usernameOrEmail: '用户名或邮箱'
   },

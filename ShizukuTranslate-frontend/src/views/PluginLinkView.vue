@@ -48,6 +48,7 @@ import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import api from '../api'
 import { useAuthStore } from '../stores/auth'
+import { isSessionExpiredResponse } from '../utils/session'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -131,13 +132,11 @@ async function approve() {
     keyName.value = typeof res.data?.keyName === 'string' ? res.data.keyName : ''
     status.value = 'success'
   } catch (err) {
-    // 未登录 / token 已失效：Security 在 controller 之前返回 403，body 里没有业务错误码。
-    // 这不是「邮箱未验证」，送回登录页，登录成功后会绕回本页继续这次授权。
-    const response = (err as { response?: { status?: number; data?: { error?: unknown } } } | undefined)?.response
-    if (response?.status === 403 && !response?.data?.error) {
-      router.replace('/login?redirect=' + encodeURIComponent(route.fullPath))
-      return
-    }
+    // 未登录 / token 已失效：Security 在 controller 之前拒绝（裸 403，body 里没有业务错误码）。
+    // 跳转由 main.ts 注册的会话失效处理统一完成（会带着 redirect 回到本页继续授权），
+    // 这里只需要不把这次拒绝当成业务错误展示。
+    const response = (err as { response?: { status?: number; data?: unknown } } | undefined)?.response
+    if (isSessionExpiredResponse(response?.status, response?.data)) return
     classifyError(err)
     status.value = 'error'
   }

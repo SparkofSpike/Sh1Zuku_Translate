@@ -1,6 +1,7 @@
 export default {
   username: 'Tên đăng nhập',
   password: 'Mật khẩu',
+  sessionExpired: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
   login: {
     usernameOrEmail: 'Tên đăng nhập hoặc Email'
   },

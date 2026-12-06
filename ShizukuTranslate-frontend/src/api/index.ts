@@ -1,6 +1,7 @@
 import axios from 'axios'
 import type { AxiosResponse } from 'axios'
 import type { PixivExtractResponse, PixivNovelResponse, PixivSearchItem, TranslateRequest, TranslateResponse } from '../types'
+import { isSessionExpiredResponse, isSessionExpiredText, isPublicAuthRequest, notifySessionExpired } from '../utils/session'
 
 const api = axios.create({
   baseURL: (import.meta.env.VITE_API_BASE_URL as string) || 'http://localhost:5566/api/v1'
@@ -13,6 +14,23 @@ api.interceptors.request.use(config => {
   }
   return config
 })
+
+/**
+ * A stored token that expired or was revoked makes every authenticated endpoint answer 401/403.
+ * Instead of leaving the dead token in place, announce the expiry once so the app can clear the
+ * credentials and send the user to the login page. The rejection still propagates, so each
+ * calling view keeps its own error handling.
+ */
+api.interceptors.response.use(
+  response => response,
+  error => {
+    const status = error?.response?.status as number | undefined
+    if (isSessionExpiredResponse(status, error?.response?.data) && !isPublicAuthRequest(error?.config?.url)) {
+      notifySessionExpired()
+    }
+    return Promise.reject(error)
+  }
+)
 
 export function translateImages(files: File[], request: TranslateRequest, signal?: AbortSignal) {
   const formData = new FormData()
@@ -108,6 +126,11 @@ function streamPost(
     .then(async response => {
       if (!response.ok) {
         const text = await response.text().catch(() => '')
+        // A token that expired mid-session turns every authenticated call into a bare 403;
+        // handing that to the view as a translation error leaves the user stuck until they
+        // log out by hand. Announce the expiry so the app can send them to the login page.
+        const expired = isSessionExpiredText(response.status, text)
+        if (expired && !isPublicAuthRequest(url)) notifySessionExpired()
         // The backend reports failures as `{"error": "..."}`; show that message rather
         // than a raw status/body pair when it is available.
         let message = 'SSE error ' + response.status

@@ -61,7 +61,9 @@ const router = createRouter({
 router.beforeEach((to, from, next) => {
   const authStore = useAuthStore()
   if (to.meta.requiresAuth && !authStore.token) {
-    next('/login')
+    // Carry the intended page along so logging in returns the user where they were, instead of
+    // dropping them on the home page (the previous behaviour lost their work in progress).
+    next(to.path === '/' ? '/login' : { path: '/login', query: { redirect: to.fullPath } })
   } else if (to.meta.requiresAdmin && !authStore.isAdmin) {
     next('/')
   } else {
