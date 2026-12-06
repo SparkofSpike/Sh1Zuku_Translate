@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import api from '../src/api'
+import api, { translateStream } from '../src/api'
 import { resetSessionExpiredState, setSessionExpiredHandler } from '../src/utils/session'
 
 /**
@@ -72,5 +72,23 @@ describe('api session-expiry interceptor', () => {
 
     await expect(api.get('/history')).rejects.toBeTruthy()
     expect(calls).toBe(0)
+  })
+
+  it('announces an expiry on the SSE path too (streamed translations use fetch, not axios)', async () => {
+    // The stream client bypasses axios entirely, so the interceptor above never sees it.
+    let calls = 0
+    setSessionExpiredHandler(() => { calls += 1 })
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(
+      JSON.stringify({ timestamp: 'x', status: 403, error: 'Forbidden', path: '/api/v1/translate/stream' }),
+      { status: 403 })))
+
+    let error = ''
+    translateStream('source', 'm', null, undefined, undefined, 'zh-CN',
+      () => {}, () => {}, message => { error = message })
+
+    await vi.waitFor(() => expect(error).not.toBe(''))
+    expect(calls).toBe(1)
+    // The view still receives a message so its own error handling keeps working.
+    expect(error).toContain('Forbidden')
   })
 })
